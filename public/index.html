@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TF-IDF Search Engine</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .search-box {
+            background: white;
+            border-radius: 50px;
+            padding: 15px 25px;
+            display: flex;
+            gap: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        
+        .search-box input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 1.1rem;
+            padding: 10px;
+        }
+        
+        .search-box button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .search-box button:hover {
+            transform: scale(1.05);
+        }
+        
+        .search-box button:active {
+            transform: scale(0.95);
+        }
+        
+        .results {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        .results h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        
+        .result-item {
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .result-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+        
+        .result-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        
+        .result-score {
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+        
+        .result-preview {
+            font-size: 0.9rem;
+            color: #555;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #dee2e6;
+        }
+        
+        .loading {
+            text-align: center;
+            color: #667eea;
+            padding: 20px;
+        }
+        
+        .no-results {
+            text-align: center;
+            color: #6c757d;
+            padding: 40px;
+        }
+        
+        .documents-list {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        
+        .documents-list h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .doc-tag {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            margin: 5px;
+            font-size: 0.85rem;
+        }
+        
+        .footer {
+            text-align: center;
+            color: white;
+            margin-top: 30px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 TF-IDF Search Engine</h1>
+            <p>Search through documents using Term Frequency-Inverse Document Frequency</p>
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Enter your search query... (e.g., 'javascript web development')">
+            <button onclick="performSearch()">🔍 Search</button>
+        </div>
+        
+        <div class="results" id="resultsContainer">
+            <h2>📄 Search Results</h2>
+            <div id="resultsContent">
+                <div class="no-results">Enter a search query above to see results</div>
+            </div>
+        </div>
+        
+        <div class="documents-list" id="documentsList">
+            <h3>📚 Available Documents</h3>
+            <div id="docTags">Loading...</div>
+        </div>
+        
+        <div class="footer">
+            <p>Powered by TF-IDF & Cosine Similarity | Node.js + Express</p>
+        </div>
+    </div>
+    
+    <script>
+        async function performSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            
+            if (!query) {
+                showMessage('Please enter a search query');
+                return;
+            }
+            
+            showLoading();
+            
+            try {
+                const response = await fetch('/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ query: query })
+                });
+                
+                const data = await response.json();
+                displayResults(data.results, query);
+            } catch (error) {
+                console.error('Error:', error);
+                showMessage('Error performing search. Please try again.');
+            }
+        }
+        
+        function displayResults(results, query) {
+            const container = document.getElementById('resultsContent');
+            
+            if (!results || results.length === 0) {
+                container.innerHTML = `<div class="no-results">❌ No results found for "${query}"</div>`;
+                return;
+            }
+            
+            let html = '';
+            results.forEach((result, index) => {
+                const similarityPercent = (result.similarity * 100).toFixed(2);
+                html += `
+                    <div class="result-item">
+                        <div class="result-title">
+                            ${index + 1}. ${result.document}
+                        </div>
+                        <div class="result-score">
+                            Similarity Score: ${similarityPercent}% (${result.similarity.toFixed(4)})
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        async function loadDocuments() {
+            try {
+                const response = await fetch('/documents');
+                const data = await response.json();
+                
+                const docTags = document.getElementById('docTags');
+                if (data.documents && data.documents.length > 0) {
+                    docTags.innerHTML = data.documents.map(doc => 
+                        `<span class="doc-tag">📄 ${doc}</span>`
+                    ).join('');
+                } else {
+                    docTags.innerHTML = '<span>No documents found</span>';
+                }
+            } catch (error) {
+                console.error('Error loading documents:', error);
+                document.getElementById('docTags').innerHTML = '<span>Error loading documents</span>';
+            }
+        }
+        
+        function showLoading() {
+            const container = document.getElementById('resultsContent');
+            container.innerHTML = '<div class="loading">🔍 Searching...</div>';
+        }
+        
+        function showMessage(message) {
+            const container = document.getElementById('resultsContent');
+            container.innerHTML = `<div class="no-results">${message}</div>`;
+        }
+        
+        // Allow pressing Enter to search
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+        
+        // Load documents when page loads
+        loadDocuments();
+    </script>
+</body>
+</html>

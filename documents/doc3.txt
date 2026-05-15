@@ -1,0 +1,1 @@
+Search engines use TF-IDF to rank documents by relevance
